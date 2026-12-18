@@ -1,7 +1,5 @@
-"""极简 HTTP 健康端点：防 Render 15 分钟休眠。
-UptimeRobot/浏览器 GET / 或 /health 都返回 200。"""
+"""极简 HTTP 健康端点：防 Render 15 分钟休眠。"""
 import os
-import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 def start_health():
@@ -15,7 +13,8 @@ def start_health():
         def log_message(self, *a):
             pass
     server = HTTPServer(("0.0.0.0", port), H)
+    print(f"health server on :{port}", flush=True)
     server.serve_forever()
 
-def start():
-    threading.Thread(target=start_health, daemon=True).start()
+if __name__ == "__main__":
+    start_health()
