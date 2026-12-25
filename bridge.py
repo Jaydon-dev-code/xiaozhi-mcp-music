@@ -55,7 +55,7 @@ async def _main_async(endpoint: str, target: str | None) -> int:
     port = int(os.environ.get("PORT") or "10000")
     server = ThreadingHTTPServer(("0.0.0.0", port), _Handler)
     threading.Thread(target=server.serve_forever, daemon=True, name="health").start()
-    logger.info(f"health http ready on 127.0.0.1:{port}")
+    logger.info(f"health server listening on 0.0.0.0:{port}")
     try:
         await mcp_pipe.run_pipe(endpoint, target)
     finally:
