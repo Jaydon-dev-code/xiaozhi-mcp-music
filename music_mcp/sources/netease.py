@@ -49,22 +49,36 @@ class NeteaseSource(MusicSource):
         except Exception as exc:
             raise SourceError(f"网易云搜索失败: {exc}") from exc
 
+        if not isinstance(data, dict):
+            raise SourceError(f"网易云搜索返回非字典: {type(data).__name__}")
         if data.get("code") not in (200, None):
             raise SourceError(f"网易云搜索返回异常 code={data.get('code')}")
-        songs_data = ((data.get("result") or {}).get("songs")) or []
+        result = data.get("result")
+        if not isinstance(result, dict):
+            raise SourceError(f"网易云搜索 result 异常: {type(result).__name__}")
+        songs_data = result.get("songs") or []
+        if not isinstance(songs_data, list):
+            raise SourceError(f"网易云搜索 songs 异常: {type(songs_data).__name__}")
         songs: List[Song] = []
         for item in songs_data:
+            if not isinstance(item, dict):
+                continue
             sid = str(item.get("id", ""))
             title = str(item.get("name", "")).strip()
             title = clean_text(title)
             if not sid or not title:
                 continue
             artists = item.get("artists") or item.get("ar") or []
-            artist = " / ".join(clean_text(a.get("name", "")) for a in artists if a.get("name")) or "未知歌手"
+            if not isinstance(artists, list):
+                artists = []
+            artist = " / ".join(
+                clean_text(a.get("name", "")) for a in artists if isinstance(a, dict) and a.get("name")
+            ) or "未知歌手"
             album = ""
             album_info = item.get("album") or {}
-            if isinstance(album_info, dict):
-                album = clean_text(album_info.get("name", "") or "")
+            if not isinstance(album_info, dict):
+                album_info = {}
+            album = clean_text(album_info.get("name", "") or "")
             try:
                 duration = int(item.get("duration", 0) or 0) // 1000
             except (TypeError, ValueError):
