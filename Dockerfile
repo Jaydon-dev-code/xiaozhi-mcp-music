@@ -14,6 +14,7 @@ COPY health.py .
 COPY mcp_config.json .
 
 ENV PYTHONUNBUFFERED=1
+ENV PORT=10000
 
 COPY start.sh .
 RUN chmod +x start.sh
