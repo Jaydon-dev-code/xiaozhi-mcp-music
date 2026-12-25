@@ -43,12 +43,28 @@ async def _main_async(endpoint: str, target: str | None) -> int:
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class _Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
+        _body = b"music-mcp alive"
+
+        def _ok(self, with_body: bool = True):
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
-            self.send_header("Content-Length", "16")
+            self.send_header("Content-Length", str(len(self._body)))
             self.end_headers()
-            self.wfile.write(b"music-mcp alive")
+            if with_body:
+                self.wfile.write(self._body)
+
+        def do_GET(self):
+            self._ok()
+
+        def do_HEAD(self):
+            self._ok(with_body=False)
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", 0) or 0)
+            if length:
+                self.rfile.read(length)
+            self._ok()
+
         def log_message(self, fmt, *args):
             logger.debug("health: " + fmt % args)
 
