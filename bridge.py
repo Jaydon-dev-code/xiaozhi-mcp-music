@@ -52,7 +52,7 @@ async def _main_async(endpoint: str, target: str | None) -> int:
         def log_message(self, fmt, *args):
             logger.debug("health: " + fmt % args)
 
-    port = int(os.environ.get("HEALTH_PORT") or os.environ.get("PORT") or "18080")
+    port = int(os.environ.get("PORT") or "10000")
     server = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
     threading.Thread(target=server.serve_forever, daemon=True, name="health").start()
     logger.info(f"health http ready on 127.0.0.1:{port}")
