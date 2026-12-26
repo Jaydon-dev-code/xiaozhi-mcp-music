@@ -66,6 +66,7 @@ class SourceManager:
         for name in names:
             try:
                 songs = await self.sources[name].search(query, limit=per_source)
+                logger.info("音源 %s 搜索「%s」返回 %d 首", name, query, len(songs))
                 results.extend(songs)
             except Exception as exc:
                 logger.warning("音源 %s 搜索失败: %s", name, exc)

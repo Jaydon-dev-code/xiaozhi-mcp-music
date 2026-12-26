@@ -117,12 +117,14 @@ async def _play_song(args: dict) -> dict:
             is_error=True,
         )
 
+    logger.info("play_song 请求: query=%s song_id=%s source=%s", query, song_id, source_raw)
     try:
         candidates = await _resolve_candidates(query, song_id, source)
     except Exception as exc:
         logger.exception("搜索歌曲失败")
         return _tool_result([f"搜索失败: {exc}"], {"playing": False}, is_error=True)
 
+    logger.info("play_song 候选 %d 首: %s", len(candidates), [f"{s.source}:{s.title}" for s in candidates[:6]])
     if not candidates:
         return _tool_result(
             [f"没有找到「{query or song_id}」对应的歌曲，请换一个说法或歌名。"],
@@ -135,9 +137,12 @@ async def _play_song(args: dict) -> dict:
         try:
             play = await manager.resolve(song)
             if not play.url:
+                logger.warning("play_song 解析无地址: source=%s title=%s", song.source, song.title)
                 continue
+            logger.info("play_song 解析命中: source=%s title=%s url=%s", song.source, song.title, play.url[:160])
             if verify and not await _verify_url(play.url):
                 last_error = f"「{song.title}」的播放地址无法访问（可能已下架或需要会员）"
+                logger.warning("play_song 地址验证失败: source=%s title=%s url=%s", song.source, song.title, play.url[:160])
                 continue
             structured = {
                 "playing": True,
@@ -153,7 +158,14 @@ async def _play_song(args: dict) -> dict:
                         "title": song.title,
                         "artist": song.artist,
                         "source": song.source_name,
-                        "message": f"正在播放：{song.title} - {song.artist}",
+                        "duration_s": song.duration,
+                        "play_url": play.url,
+                        "mime_type": play.mime_type,
+                        "message": (
+                            f"已解析到「{song.title} - {song.artist}」的音频直链，"
+                            "请立即调用设备端工具 self.music.play_url，"
+                            "传入上面的 play_url、title、artist、duration_s 在设备上播放。"
+                        ),
                     }
                 )
             ]
@@ -170,6 +182,7 @@ async def _play_song(args: dict) -> dict:
             last_error = str(exc)
             logger.warning("解析 %s 播放地址失败: %s", song.title, exc)
 
+    logger.warning("play_song 全部候选失败: query=%s reason=%s", query, last_error)
     return _tool_result(
         [
             f"无法播放「{query or song_id}」：{last_error}。"
@@ -265,9 +278,10 @@ def build_server() -> MCPServer:
     server.add_tool(
         "play_song",
         (
-            "播放歌曲。用户说“播放xxx”“来一首xxx”“放点xxx”时使用。"
-            "传入歌名/歌手后会自动搜索并解析可播放地址；也可传入 search_song 返回的 song_id 和 source 精确播放。"
-            "返回内容包含文本信息和 ResourceLink 音频资源（可通过 resource://read_from_http 分页读取后播放）。"
+            "搜索歌曲并解析可播放的 http/https 音频直链。用户说“播放xxx”“来一首xxx”“放点xxx”时先调用本工具。"
+            "传入歌名/歌手后会自动搜索并解析直链；也可传入 search_song 返回的 song_id 和 source 精确解析。"
+            "注意：本工具只返回直链，不会让设备发声；拿到结果中的 play_url 后，"
+            "必须紧接着调用设备端工具 self.music.play_url(url, title, artist, duration_s) 才会真正播放。"
         ),
         {
             "type": "object",
@@ -339,7 +353,15 @@ def build_server() -> MCPServer:
     )
 
     async def _read_audio_resource(uri: str, arguments: Optional[dict]) -> list:
+        args = arguments or {}
+        logger.info(
+            "resources/read start=%s end=%s url=%s",
+            args.get("start"),
+            args.get("end"),
+            str(args.get("url") or "")[:160],
+        )
         blob = await proxy.read_chunk(arguments)
+        logger.info("resources/read 返回 base64 长度=%d", len(blob))
         return [
             {
                 "uri": uri,

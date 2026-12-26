@@ -91,11 +91,11 @@ class MCPServer:
             },
             "serverInfo": {"name": self.server_name, "version": self.version},
             "instructions": (
-                "这是一个免费音乐搜索与播放 MCP 服务器。"
-                "当用户要求搜索、点歌、播放歌曲时，先调用 search_song 搜索，"
-                "再调用 play_song 播放；用户直接说'播放xxx'时可直接调用 play_song。"
-                "play_song 返回的 ResourceLink 描述中是可播放的音频地址，"
-                "可通过 resource://read_from_http 分页读取音频数据流式播放。"
+                "这是一个免费音乐搜索与直链解析 MCP 服务器。"
+                "当用户要求搜索、点歌、播放歌曲时，先调用 play_song（或 search_song + play_song）"
+                "获取文本结果中的 play_url 音频直链；本服务器不会直接让设备发声。"
+                "拿到 play_url 后必须紧接着调用设备端工具 "
+                "self.music.play_url(url, title, artist, duration_s)，由设备端解码播放。"
             ),
         }
 
